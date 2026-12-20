@@ -62,6 +62,7 @@ class World {
   const bool dark;
   const uint32_t ms;
   Paint p;
+  Ink leaves = C(0x234d4b), tips = C(0x478475);
   bool band(int y, int end) const { return y <= c.bottom() && end >= c.top(); }
   void box(int x,int y,int w,int h,Ink v) { c.fillRect(x,y,w,h,v); }
   void line(int x,int y,int u,int v,Ink color) { c.drawLine(x,y,u,v,color); }
@@ -73,6 +74,14 @@ class World {
   void sparkle(int x,int y,int r,Ink v) {
     box(x-r,y,r*2+1,1,v);
     box(x,y-r-1,1,r*2+3,v);
+  }
+  // Soft local light on the paint underneath, with no second framebuffer.
+  void halo(int x,int y,int r,Ink v) {
+    if (!band(y-r,y+r)) return;
+    for (int d=-r;d<=r;d+=2) {
+      int wind=r-magnitude(d)/2;
+      c.tint(x-wind,y+d,2*wind,2,v,29-magnitude(d)*21/r);
+    }
   }
   void wash(int a,int b,Ink hi,Ink lo) {
     int y = c.top() > a ? c.top() : a;
@@ -97,9 +106,17 @@ class World {
         else c.drawPixel(x,y,i%3 ? snow : C(0xffc87e));
       }
     }
+    // A few cirrus bands keep the sky alive even on clear days.
+    for (int i=0;i<11;++i) {
+      int y=59+i*37%62, x=(i*127+ms/390)%385-52;
+      int w=12+(i*17)%47;
+      Ink shade=mixColor(p.zenith,p.horizon,(y-32)*2);
+      box(x,y,w,1,shade); box(x+5,y-1,w/2,1,shade);
+    }
     const bool dim = wx == WeatherKind::Rain || wx == WeatherKind::Storm;
     if ((!dim && wx != WeatherKind::Cloudy) || stage==Manor || stage==Eve || stage==Dawn) {
-      int x = stage==Dawn ? 205 : stage==Eve ? 145 : stage==Manor ? 222 : 214;
+      int x = stage==Dawn ? 205 : stage==Eve || stage==Hearth ? 145 :
+              stage==City ? 84 : stage==Manor ? 222 : 214;
       int y = stage==Dawn ? 106 : 76;
       int r = stage==Manor || stage==Dawn ? 22 : 14;
       Ink disc = stage==Manor ? C(0xffb76a) : dark ? snow : glint;
@@ -112,13 +129,6 @@ class World {
         Ink crater = mixColor(disc,p.far,47);
         dot(x-6,y+5,3,crater); dot(x-3,y+8,2,crater); dot(x+6,y-8,2,crater);
       }
-    }
-    // A few cirrus bands keep the sky alive even on clear days.
-    for (int i=0;i<11;++i) {
-      int y=59+i*37%62, x=(i*127+ms/390)%385-52;
-      int w=12+(i*17)%47;
-      Ink shade=mixColor(p.zenith,p.horizon,(y-32)*2);
-      box(x,y,w,1,shade); box(x+5,y-1,w/2,1,shade);
     }
     if (dim || wx==WeatherKind::Cloudy || stage==Clover || stage==Dawn) {
       for (int j=0;j<5;++j) {
@@ -160,7 +170,7 @@ class World {
     if (!band(68,239)) return;
     bool wooded=stage==Wild || stage==Tree || stage==Eve || stage==Picnic ||
                 stage==Hearth || stage==Garden;
-    wash(146,239,p.grass,mixColor(p.grass,ink,133));
+    wash(144,239,p.grass,mixColor(p.grass,ink,133));
     hillside(120,51,p.far,wooded);
     hillside(138,124,p.nearBank,wooded);
     if (stage==Wild || stage==Dawn || stage==City) {
@@ -187,6 +197,7 @@ class World {
     }
   }
   void lantern(int x,int y) {
+    halo(x,y,18,gold);
     dot(x,y,10,C(0x935243)); dot(x,y,7,C(0xda7441));
     tri(x,y-10,x-7,y-5,x+7,y-5,ink);
     box(x-5,y-5,11,13,ink);
@@ -208,9 +219,9 @@ class World {
       if (bare) continue;
       for (int k=0;k<8;++k) {
         int px=u+sign*((k*17)%47-24), py=y-19+((k*11)%13)-7;
-        Ink leaf=k%3?pine:C(0x234d4b);
+        Ink leaf=k%3?mixColor(leaves,ink,67):leaves;
         dot(px,py,6+(k%4),leaf);
-        line(px-3,py+5,px+2,py+4,C(0x478475));
+        line(px-3,py+5,px+2,py+4,wx==WeatherKind::Snow?snow:tips);
       }
     }
     if (!bare) {
@@ -278,6 +289,7 @@ class World {
   }
   void flame(int x,int y,int i) {
     int sway=wave(ms/180+i*5,4)-2;
+    halo(x,y,13,gold);
     dot(x,y,4,C(0xff8238)); tri(x-3,y,x+sway,y-9,x+3,y,gold);
     oval(x,y+1,2,3,glint);
   }
@@ -586,6 +598,7 @@ class World {
         if ((ms/407+i*3)%11<2) sparkle(u,v,5,glint);
       }
     }
+    halo(x,y-2,19,gold);
     dot(x,y-2,10,C(0xd7893a)); dot(x,y-2,8,gold);
     tri(x,y-14,x-3,y,x+3,y,glint); tri(x-11,y-6,x+11,y-6,x,y+2,glint);
     tri(x-7,y+6,x,y-6,x+7,y+6,glint); sparkle(x,y-3,3,gold);
@@ -817,9 +830,25 @@ class World {
   }
 
  public:
-  World(Canvas& dest, Set palette, Set props, WeatherKind weather, bool night, uint32_t t)
+  World(Canvas& dest, Set palette, Set props, WeatherKind weather, bool night, uint32_t t,
+        uint8_t month)
       : c(dest), stage(props), wx(weather),
         dark(night || props==Manor || props==Eve || props==City), ms(t), p(colors[palette]) {
+    if (palette==Wild && month>0 && month<=12) {
+      if (month==12 || month<3) {
+        p={C(0x46618d),C(0xf6c7ae),C(0x8787aa),C(0x406078),C(0x2a4358)};
+        leaves=C(0x23505b); tips=C(0x7bbbbe);
+      } else if (month<6) {
+        p={C(0x478eb1),C(0xffe6c6),C(0x8999a8),C(0x54897a),C(0x366954)};
+        leaves=C(0x478060); tips=C(0xffbabe);
+      } else if (month<9) {
+        p={C(0x3376a0),C(0xffd18c),C(0x7b8d95),C(0x438578),C(0x286053)};
+        leaves=C(0x2c7556); tips=C(0x9bd06f);
+      } else {
+        p={C(0x675587),C(0xffb373),C(0xaa6562),C(0x82464d),C(0x453344)};
+        leaves=C(0xa84642); tips=C(0xffbc53);
+      }
+    }
     if (night) {
       p.zenith=mixColor(p.zenith,C(0x0d112e),165);
       p.horizon=mixColor(p.horizon,C(0x453769),stage==Dawn?85:154);
@@ -850,9 +879,17 @@ class World {
       case Eggs: spring(false); break;
       case Picnic: spring(true); break;
       case Manor: manor(); break;
-      case Eve: hearth(true); break;
-      case Tree: rope(41,63,false); christmasTree(55,61); christmasTree(270,60); break;
-      case Hearth: hearth(false); break;
+      // Draw precipitation outside the glass, never across the fire.
+      case Eve: weather(); hearth(true); return;
+      case Tree:
+        rope(41,63,false);
+        bough(9,1,false);
+        fir(43,168,53,pine); fir(78,168,87,pine);
+        parcel(48,180,30,27,red,gold,false);
+        parcel(79,187,27,20,gold,red,true);
+        christmasTree(270,60);
+        break;
+      case Hearth: weather(); hearth(false); return;
       case City: town(true); break;
       case Party: cake(); break;
       case Garden: glasshouse(true); break;
@@ -863,6 +900,6 @@ class World {
 }  // namespace
 
 void drawScenery(Canvas& c, const char* palette, const char* props,
-                 WeatherKind weather, bool night, uint32_t ms) {
-  World(c,setOf(palette),setOf(props),weather,night,ms).render();
+                 WeatherKind weather, bool night, uint32_t ms, uint8_t month) {
+  World(c,setOf(palette),setOf(props),weather,night,ms,month).render();
 }
