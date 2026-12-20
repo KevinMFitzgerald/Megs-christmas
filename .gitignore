@@ -1,0 +1,12 @@
+.pio/
+.pio-core/
+.venv/
+__pycache__/
+include/wifi_config.h
+
+# Locally supplied household and network identifiers/configuration.
+/include/CYD_Project_WiFi/
+include/presence_config.h
+data/config.json
+config/local.json
+data/settings.json

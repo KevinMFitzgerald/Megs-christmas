@@ -1,0 +1,6 @@
+{
+    "files.exclude": { "**/CYD_Project_WiFi": true, "**/wifi_config.h": true, "**/presence_config.h": true },
+    "search.exclude": { "**/CYD_Project_WiFi/**": true, "**/wifi_config.h": true, "**/presence_config.h": true },
+    "files.watcherExclude": { "**/CYD_Project_WiFi/**": true },
+    "C_Cpp.files.exclude": { "**/CYD_Project_WiFi/**": true }
+}

@@ -1,0 +1,39 @@
+{
+  "timezone": "Europe/Dublin",
+  "greeting": "Merry Christmas, Meg",
+  "personal_message": "Made with love.",
+  "pet": {
+    "name": "Morrow"
+  },
+  "presence": {
+    "mode": "demo",
+    "base_url": "http://homeassistant.local:8123",
+    "token": "",
+    "poll_seconds": 20,
+    "away_grace_minutes": 5,
+    "members": [
+      {
+        "id": "meg",
+        "name": "Meg",
+        "avatar": "moth",
+        "person_entity": "",
+        "device_entities": [],
+        "demo_home": true
+      },
+      {
+        "id": "guest",
+        "name": "Guest",
+        "avatar": "ghost",
+        "person_entity": "",
+        "device_entities": [],
+        "demo_home": false
+      }
+    ]
+  },
+  "custom_holidays": [],
+  "weather": {
+    "enabled": true,
+    "latitude": 53.35,
+    "longitude": -6.26
+  }
+}
