@@ -1,5 +1,8 @@
-#pragma once
+#ifndef MEGS_CHRISTMAS_APP_CONFIG_H
+#define MEGS_CHRISTMAS_APP_CONFIG_H
 
+#include <stddef.h>
+#include <stdint.h>
 #include <Arduino.h>
 
 constexpr uint8_t kMaxHouseholdMembers = 12;
@@ -80,8 +83,12 @@ class ConfigManager {
   const AppConfig& settings() const { return settings_; }
 
  private:
-  AppConfig settings_;
+ void loadDefaults();
+ bool loadFile();
+ AppConfig settings_;
 };
 
 constexpr size_t kMaxSettingsBytes = 5500;
 bool parseSettings(const char* json, size_t length, AppConfig& out);
+
+#endif

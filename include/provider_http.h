@@ -7,7 +7,9 @@
 #include "provider_ca.h"
 #include "provider_json.h"
 
-extern bool networkPaused();
+inline bool networkPaused() {
+  return false;
+}
 
 namespace provider {
 
