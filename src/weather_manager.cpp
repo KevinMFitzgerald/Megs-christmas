@@ -27,7 +27,6 @@ bool WeatherManager::begin(const AppConfig& config) {
   if (!config.weatherEnabled) return true;
   if (!provider::validHost(config.weatherHost)) return false;
   loadCache();
-  if (!config.networkCount) return true;
   return xTaskCreatePinnedToCore(taskEntry, "weather-poll", 8192, this,
                                  1, &task_, 0) == pdPASS;
 }

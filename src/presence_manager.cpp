@@ -24,7 +24,7 @@ bool PresenceManager::begin(const AppConfig& config) {
   provider::Endpoint endpoint;
   if (!endpoint.parse(config.homeAssistantUrl) ||
       !provider::validToken(config.homeAssistantToken)) return false;
-  if (!config.networkCount || !snapshot_.count) return true;
+  if (!snapshot_.count) return true;
   return xTaskCreatePinnedToCore(taskEntry, "presence-poll", 8192, this,
                                  1, &task_, 0) == pdPASS;
 }

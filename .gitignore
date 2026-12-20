@@ -10,3 +10,4 @@ include/presence_config.h
 data/config.json
 config/local.json
 data/settings.json
+/assets/settings.json
