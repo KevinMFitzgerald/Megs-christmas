@@ -101,8 +101,10 @@ uint32_t sceneKey(const ClockSnapshot& clock,
   addToHash(hash, peoplePage);
 
   addToHash(hash, clock.timeValid);
+  addToHash(hash, clock.wifiConnected);
   addToHash(hash, clock.localHour);
   addTextToHash(hash, clock.dateText);
+  addTextToHash(hash, clock.statusText);
 
   addToHash(hash, presence.count);
   addToHash(hash, presence.simulated);
@@ -508,8 +510,12 @@ void CompanionUI::drawHeader(const ClockSnapshot& clock,
   display_.setCursor(9, 19);
   if (clock.timeValid) {
     display_.print(clock.dateText);
+  } else if (strncmp(clock.statusText, "ADD WIFI SETTINGS", 17) == 0) {
+    display_.print("ADD WIFI SETTINGS");
+  } else if (clock.wifiConnected) {
+    display_.print("WIFI OK - SYNCING TIME");
   } else {
-    display_.print("LOCAL TIME NEEDS WIFI");
+    display_.print("WIFI OFFLINE / RETRYING");
   }
 
   display_.setTextColor(weather.available ? kCream : kMuted);
