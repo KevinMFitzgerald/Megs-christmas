@@ -45,6 +45,7 @@ class CompanionUI {
                  const WeatherSnapshot& weather,
                  const EnvironmentSnapshot& environment);
   void drawEnvironment(const EnvironmentSnapshot& environment, uint32_t nowMs);
+  void drawClock(const ClockSnapshot& clock);
   void drawPet(int16_t centerX, int16_t topY, uint8_t scale, PetMood mood,
                const char* theme, WeatherKind weather, bool sleeping);
   void drawHeader(const ClockSnapshot& clock, const WeatherSnapshot& weather,
@@ -70,9 +71,12 @@ class CompanionUI {
   AppConfig config_;
   Snowflake snow_[12];
   AppTab selectedTab_ = AppTab::Home;
-  uint32_t lastDrawMs_ = 0;
+  uint32_t lastSceneKey_ = 0;
   uint32_t lastSnowSeedMs_ = 0;
   int16_t peoplePage_ = 0;
+  char lastClockText_[6] = {};
+  bool lastClockValid_ = false;
+  bool hasDrawnScene_ = false;
   bool showHousehold_ = false;
   bool holidayExperiencePending_ = false;
   bool initialized_ = false;

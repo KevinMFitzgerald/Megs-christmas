@@ -74,6 +74,77 @@ uint16_t stateColor(PresenceState state) {
   }
 }
 
+template <typename T>
+void addToHash(uint32_t& hash, const T& value) {
+  const uint8_t* bytes = reinterpret_cast<const uint8_t*>(&value);
+  for (size_t i = 0; i < sizeof(value); ++i) {
+    hash = (hash ^ bytes[i]) * 16777619UL;
+  }
+}
+
+void addTextToHash(uint32_t& hash, const char* text) {
+  while (*text) {
+    hash = (hash ^ static_cast<uint8_t>(*text++)) * 16777619UL;
+  }
+  hash = (hash ^ 0xFF) * 16777619UL;
+}
+
+uint32_t sceneKey(const ClockSnapshot& clock,
+                  const PresenceSnapshot& presence, const PetSnapshot& pet,
+                  const HolidaySnapshot& holiday,
+                  const WeatherSnapshot& weather,
+                  const EnvironmentSnapshot& environment, AppTab selectedTab,
+                  bool showHousehold, int16_t peoplePage) {
+  uint32_t hash = 2166136261UL;
+  addToHash(hash, selectedTab);
+  addToHash(hash, showHousehold);
+  addToHash(hash, peoplePage);
+
+  addToHash(hash, clock.timeValid);
+  addToHash(hash, clock.localHour);
+  addTextToHash(hash, clock.dateText);
+
+  addToHash(hash, presence.count);
+  addToHash(hash, presence.simulated);
+  addToHash(hash, presence.serviceOnline);
+  for (uint8_t i = 0; i < presence.count; ++i) {
+    const PresenceRecord& person = presence.people[i];
+    addTextToHash(hash, person.name);
+    addTextToHash(hash, person.lastChanged);
+    addToHash(hash, person.state);
+    addToHash(hash, person.stale);
+    addToHash(hash, person.hasData);
+  }
+
+  addToHash(hash, pet.hunger);
+  addToHash(hash, pet.happiness);
+  addToHash(hash, pet.energy);
+  addToHash(hash, pet.cleanliness);
+  addToHash(hash, pet.mood);
+  addToHash(hash, pet.caredForToday);
+
+  addToHash(hash, holiday.activeToday);
+  addToHash(hash, holiday.experiencePending);
+  addTextToHash(hash, holiday.activeName);
+  addTextToHash(hash, holiday.greeting);
+  addTextToHash(hash, holiday.theme);
+  addTextToHash(hash, holiday.nextName);
+  addTextToHash(hash, holiday.nextTheme);
+  addTextToHash(hash, holiday.nextGreeting);
+  addToHash(hash, holiday.daysUntilNext);
+
+  addToHash(hash, weather.kind);
+  addToHash(hash, weather.temperatureC);
+  addToHash(hash, weather.available);
+  addToHash(hash, weather.live);
+  addToHash(hash, weather.daytime);
+
+  addTextToHash(hash, environment.theme);
+  addToHash(hash, environment.month);
+  addToHash(hash, environment.night);
+  return hash;
+}
+
 void drawCloud(Adafruit_ILI9341& display, int16_t x, int16_t y,
                uint16_t color) {
   display.fillCircle(x, y + 7, 9, color);
@@ -100,7 +171,7 @@ void CompanionUI::begin(const AppConfig& config) {
     resetSnowflake(flake);
   }
   initialized_ = true;
-  lastDrawMs_ = 0;
+  hasDrawnScene_ = false;
 }
 
 void CompanionUI::update(const ClockSnapshot& clock,
@@ -112,15 +183,20 @@ void CompanionUI::update(const ClockSnapshot& clock,
   if (!initialized_) {
     begin(config_);
   }
-  const uint32_t nowMs = millis();
-  // A small 5 fps scene cadence keeps the snow and weather effects alive while
-  // leaving the main loop free to sample touch and update the clock.
-  if (lastDrawMs_ != 0 && nowMs - lastDrawMs_ < 180) {
-    return;
-  }
-  lastDrawMs_ = nowMs;
   holidayExperiencePending_ = holiday.experiencePending;
-  drawScene(clock, presence, pet, holiday, weather, environment);
+  const uint32_t key = sceneKey(clock, presence, pet, holiday, weather,
+                                environment, selectedTab_, showHousehold_,
+                                peoplePage_);
+  if (!hasDrawnScene_ || key != lastSceneKey_) {
+    drawScene(clock, presence, pet, holiday, weather, environment);
+    lastSceneKey_ = key;
+    hasDrawnScene_ = true;
+  }
+  const char* timeText = clock.timeValid ? clock.timeText : "--:--";
+  if (clock.timeValid != lastClockValid_ ||
+      strcmp(timeText, lastClockText_) != 0) {
+    drawClock(clock);
+  }
 }
 
 UICommand CompanionUI::handleTouch(uint16_t rawX, uint16_t rawY) {
@@ -146,7 +222,6 @@ UICommand CompanionUI::handleTouch(uint16_t rawX, uint16_t rawY) {
     } else {
       selectedTab_ = AppTab::Holidays;
     }
-    lastDrawMs_ = 0;
     return command;
   }
 
@@ -156,14 +231,12 @@ UICommand CompanionUI::handleTouch(uint16_t rawX, uint16_t rawY) {
   if (selectedTab_ == AppTab::Home) {
     if (y >= 170 && y < 204) {
       showHousehold_ = !showHousehold_;
-      lastDrawMs_ = 0;
     } else if (showHousehold_ && y >= 163 && y < 170 && x < 166) {
       if (x < 78 && peoplePage_ > 0) {
         --peoplePage_;
       } else if (x >= 78) {
         ++peoplePage_;
       }
-      lastDrawMs_ = 0;
     }
     if (!showHousehold_ && y > 45 && y < 166) {
       command.petActionRequested = true;
@@ -211,6 +284,17 @@ void CompanionUI::drawScene(const ClockSnapshot& clock,
   if (holiday.experiencePending) {
     drawHolidayExperience(holiday, pet, weather);
   }
+}
+
+void CompanionUI::drawClock(const ClockSnapshot& clock) {
+  const char* text = clock.timeValid ? clock.timeText : "--:--";
+  display_.fillRoundRect(244, 2, 73, 28, 5, kInk);
+  display_.setTextColor(kGold);
+  display_.setTextSize(2);
+  display_.setCursor(251, 5);
+  display_.print(text);
+  lastClockValid_ = clock.timeValid;
+  strlcpy(lastClockText_, text, sizeof(lastClockText_));
 }
 
 void CompanionUI::drawEnvironment(const EnvironmentSnapshot& environment,
@@ -437,10 +521,7 @@ void CompanionUI::drawHeader(const ClockSnapshot& clock,
   } else {
     display_.print("WEATHER --");
   }
-  display_.setTextColor(kGold);
-  display_.setTextSize(2);
-  display_.setCursor(251, 5);
-  display_.print(clock.timeValid ? clock.timeText : "--:--");
+  drawClock(clock);
 
   if (holiday.activeToday) {
     display_.setTextColor(kCream);
