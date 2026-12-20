@@ -41,17 +41,6 @@ void loadPerson(const JsonObjectConst& source, PersonConfig& destination) {
 
 void ConfigManager::loadDefaults() {
   settings_ = AppConfig{};
-  settings_.peopleCount = 2;
-
-  copyString(settings_.people[0].id, "meg");
-  copyString(settings_.people[0].name, "Meg");
-  copyString(settings_.people[0].avatar, "moth");
-  settings_.people[0].demoHome = true;
-
-  copyString(settings_.people[1].id, "guest");
-  copyString(settings_.people[1].name, "Guest");
-  copyString(settings_.people[1].avatar, "ghost");
-  settings_.people[1].demoHome = false;
 }
 
 bool ConfigManager::loadFile() {
@@ -97,10 +86,6 @@ bool ConfigManager::loadFile() {
     loadPerson(person, settings_.people[settings_.peopleCount]);
     ++settings_.peopleCount;
   }
-  if (settings_.peopleCount == 0) {
-    loadDefaults();
-  }
-
   settings_.customHolidayCount = 0;
   JsonArrayConst holidays = document["custom_holidays"].as<JsonArrayConst>();
   for (JsonObjectConst holiday : holidays) {

@@ -77,7 +77,7 @@ class CompanionUI {
   char lastClockText_[6] = {};
   bool lastClockValid_ = false;
   bool hasDrawnScene_ = false;
-  bool showHousehold_ = false;
+  bool showHousehold_ = true;
   bool holidayExperiencePending_ = false;
   bool initialized_ = false;
 };
